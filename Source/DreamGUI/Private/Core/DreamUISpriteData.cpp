@@ -8,6 +8,7 @@
 #include "Core/DreamUIDynamicSpriteAtlasData.h"
 #include "Core/DreamUIStaticSpriteAtlasData.h"
 #include "UObject/UObjectIterator.h"
+#include "UObject/UObjectArray.h"
 #include "Engine/Engine.h"
 #include "Utils/DreamUIUtils.h"
 #include "Core/DreamUIManager.h"
@@ -383,7 +384,13 @@ void UDreamUISpriteData::InitSpriteData()
 					ReloadTexture();
 				}
 			}
-			if (!PackingTag.IsNone())//need to pack to atlas
+			// A page of the dynamic atlas is transient and deliberately left unrooted: the sprites drawing from it keep
+			// it alive, and a reclaim rebuilds it (CreateAtlasTexture in DreamUIDynamicSpriteAtlasData.cpp). An object in
+			// the disregard-for-GC pool lives for the whole process and is rooted, so it may not hold one -- the next GC
+			// verification aborts the process. The class default objects of DreamImage, DreamSpriteBase and DreamRectBlock
+			// land in that pool, because their constructors load DreamUIPreset_WhiteSolid while the pool is still open at
+			// startup. Such a sprite draws its own texture instead, exactly as one with no packing tag does.
+			if (!PackingTag.IsNone() && !GUObjectArray.IsDisregardForGC(this))//need to pack to atlas
 			{
 				if (PackSprite())
 				{

@@ -140,6 +140,19 @@ The comment on step 2 is blunt: **reclaim before adding a page** — otherwise "
 memory and never comes back down**". So these atlases **reclaim by themselves**, and **it happens without your calling
 any API**.
 
+### A sprite in the disregard-for-GC pool is never packed
+
+A page is **transient and deliberately unrooted**: the sprites drawing from it keep it alive, and a reclaim **rebuilds**
+it. An object in the engine's **disregard-for-GC pool** — anything created before the pool closes at startup, class
+default objects included — **lives for the whole process and is rooted**, so pointing one at such a page breaks the
+pool's invariant and **the next GC aborts the process** (`GarbageCollectionVerification.cpp`; Development and Debug only,
+never the editor or a Shipping build).
+
+So `InitSpriteData` asks `GUObjectArray.IsDisregardForGC` **before** it packs. Such a sprite keeps its own texture and
+full UVs — **what a sprite with no `PackingTag` already draws** — and its `PackingTag` stays as written, so the picture
+does not change. In DreamGUI those objects are `DreamImage`, `DreamSpriteBase` and `DreamRectBlock`, whose constructors
+load `DreamUIPreset_WhiteSolid` while the pool is still open at startup.
+
 ### How memory goes back
 
 **MAXRECTS has no "give a rect back" operation** — a rect the packer has handed out **cannot be taken back**. So the

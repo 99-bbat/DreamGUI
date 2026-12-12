@@ -989,6 +989,16 @@ after 3 for 2.1.0 -- so the engine never takes 1.0.0 for the older of the two.
   route and every refusal -- a nested instance with no node here, two widgets under one name, an event no Blueprint
   pin can carry -- are unchanged.
 
+- **A sprite in the disregard-for-GC pool is never packed into a dynamic atlas.** `InitSpriteData` now asks
+  `GUObjectArray.IsDisregardForGC` first, and such a sprite keeps its own texture and full UVs, the way a sprite with no
+  `PackingTag` already draws. A page of `FDreamUIDynamicSpriteAtlasData` is transient and deliberately unrooted -- the
+  sprites drawing from it keep it alive, and a reclaim rebuilds it -- while an object in that pool lives for the whole
+  process and is rooted, so the pair breaks the pool's invariant and the next GC verification aborts the process: a
+  packaged Development game died about a minute after launch with nothing but `GarbageCollectionVerification.cpp:156`
+  in the log, and never in the editor, where that check is off. The class default objects involved are DreamGUI's own:
+  `DreamImage`, `DreamSpriteBase` and `DreamRectBlock` load `DreamUIPreset_WhiteSolid` from their constructors, while
+  the pool is still open at startup. A static atlas is unaffected -- it is an asset, not a transient page.
+
 ## 1.0.0
 
 Everything of the 2.1.0 development build, and the `.dui` language grown into what screens are written in: components
